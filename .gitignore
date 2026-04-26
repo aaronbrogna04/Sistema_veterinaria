@@ -1,0 +1,4 @@
+vete/
+__pycache__/
+*.pyc
+veterinaria.db

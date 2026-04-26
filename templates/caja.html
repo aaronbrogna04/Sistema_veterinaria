@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+{% block title %}Caja — Veterinaria{% endblock %}
+
+{% block content %}
+<div class="page-header flex-between">
+    <div>
+        <h2>💰 Caja</h2>
+        <p>Registrá ingresos y egresos del día</p>
+    </div>
+    <div class="flex gap-2">
+        <input type="date" id="filtro-fecha" class="form-control" style="width:auto"
+               value="{{ fecha }}"
+               onchange="window.location='/caja?fecha='+this.value">
+        <button class="btn btn-primary" onclick="abrirModal('modal-ingreso')">+ Ingreso</button>
+        <button class="btn btn-outline" onclick="abrirModal('modal-egreso')">− Egreso</button>
+    </div>
+</div>
+
+<!-- Totales del día -->
+<div class="grid-3 mb-4" style="margin-bottom:20px;">
+    {% set total_ventas = movimientos | selectattr('categoria', 'eq', 'venta') | sum(attribute='total') %}
+    {% set total_honorarios = movimientos | selectattr('categoria', 'eq', 'honorario') | sum(attribute='total') %}
+    {% set total_sueldo = movimientos | selectattr('categoria', 'eq', 'sueldo') | sum(attribute='total') %}
+    {% set total_egresos = movimientos | selectattr('tipo', 'eq', 'egreso') | sum(attribute='total') %}
+    <div class="stat-card">
+        <div class="stat-label">Ventas</div>
+        <div class="stat-value verde">{{ "${:,.0f}".format(total_ventas).replace(",", ".") }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Honorarios</div>
+        <div class="stat-value">{{ "${:,.0f}".format(total_honorarios).replace(",", ".") }}</div>
+    </div>
+    <div class="stat-card rojo">
+        <div class="stat-label">Egresos</div>
+        <div class="stat-value rojo">{{ "${:,.0f}".format(total_egresos).replace(",", ".") }}</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="flex-between" style="margin-bottom:16px;">
+        <div class="card-title" style="margin:0;border:none;padding:0">Movimientos del {{ fecha }}</div>
+        <a href="/arqueo?fecha={{ fecha }}" class="btn btn-outline btn-sm">🧾 Ir al arqueo</a>
+    </div>
+
+    {% if movimientos %}
+    <table class="tabla">
+        <thead>
+            <tr>
+                <th>Concepto</th>
+                <th>Categoría</th>
+                <th>Cantidad</th>
+                <th>Precio unit.</th>
+                <th>Método pago</th>
+                <th class="text-right">Ingreso</th>
+                <th class="text-right">Egreso</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for m in movimientos %}
+            <tr>
+                <td><strong>{{ m.concepto }}</strong></td>
+                <td>
+                    {% if m.categoria == 'venta' %}<span class="badge badge-verde">Venta</span>
+                    {% elif m.categoria == 'honorario' %}<span class="badge badge-gris">Honorario</span>
+                    {% elif m.categoria == 'sueldo' %}<span class="badge badge-amarillo">Sueldo</span>
+                    {% elif m.tipo == 'egreso' %}<span class="badge badge-rojo">Egreso</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if m.cantidad and m.cantidad != 1 %}
+                        {{ m.cantidad }}
+                    {% else %}—{% endif %}
+                </td>
+                <td>
+                    {% if m.precio_unitario %}
+                        {{ "${:,.0f}".format(m.precio_unitario).replace(",", ".") }}
+                    {% else %}—{% endif %}
+                </td>
+                <td>
+                    {% if m.metodo_pago == 'efectivo' %}💵 Efectivo
+                    {% elif m.metodo_pago == 'transferencia' %}📲 Transferencia
+                    {% elif m.metodo_pago == 'tarjeta' %}💳 Tarjeta
+                    {% else %}{{ m.metodo_pago }}{% endif %}
+                </td>
+                <td class="text-right fw-bold text-verde">
+                    {% if m.tipo == 'ingreso' %}{{ "${:,.0f}".format(m.total).replace(",", ".") }}{% else %}—{% endif %}
+                </td>
+                <td class="text-right fw-bold text-rojo">
+                    {% if m.tipo == 'egreso' %}{{ "${:,.0f}".format(m.total).replace(",", ".") }}{% else %}—{% endif %}
+                </td>
+                <td>
+                    <button class="btn btn-danger btn-sm" onclick="eliminar({{ m.id }})">🗑</button>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+        <div class="empty-state">
+            <div class="icon">📋</div>
+            <p>No hay movimientos para esta fecha.</p>
+        </div>
+    {% endif %}
+</div>
+
+<!-- MODAL INGRESO -->
+<div class="modal-overlay" id="modal-ingreso">
+    <div class="modal">
+        <div class="modal-title">+ Registrar ingreso</div>
+
+        <div class="form-group">
+            <label>Tipo de ingreso</label>
+            <select class="form-control" id="tipo-ingreso" onchange="cambiarTipoIngreso()">
+                <option value="venta">Venta de producto</option>
+                <option value="honorario">Honorario veterinario</option>
+                <option value="sueldo">Sueldo mensual</option>
+            </select>
+        </div>
+
+        <!-- Venta de producto -->
+        <div id="seccion-venta">
+            <div class="form-group">
+                <label>Producto</label>
+                <select class="form-control" id="venta-producto" onchange="cargarPrecio()">
+                    <option value="">— Seleccionar —</option>
+                    {% for p in productos %}
+                    <option value="{{ p.id }}" data-precio="{{ p.precio_venta }}" data-unidad="{{ p.unidad }}" data-stock="{{ p.stock_actual }}">
+                        {{ p.nombre }} (stock: {{ p.stock_actual }} {{ p.unidad }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="grid-2">
+                <div class="form-group">
+                    <label>Cantidad / Kg</label>
+                    <input type="number" class="form-control" id="venta-cantidad" value="1" step="0.01" min="0.01" oninput="calcularTotal()">
+                </div>
+                <div class="form-group">
+                    <label>Precio unitario</label>
+                    <input type="number" class="form-control" id="venta-precio" step="0.01" oninput="calcularTotal()">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Total</label>
+                <input type="number" class="form-control" id="venta-total" step="0.01" readonly style="background:#f9fafb; font-weight:700; font-size:17px;">
+            </div>
+        </div>
+
+        <!-- Honorario / Sueldo -->
+        <div id="seccion-otro" style="display:none">
+            <div class="form-group">
+                <label>Concepto / Descripción</label>
+                <input type="text" class="form-control" id="otro-concepto" placeholder="Ej: Consulta, Cirugía, Frigorífico enero...">
+            </div>
+            <div class="form-group">
+                <label>Monto</label>
+                <input type="number" class="form-control" id="otro-monto" step="0.01" placeholder="0">
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Método de pago</label>
+            <select class="form-control" id="metodo-pago-ingreso">
+                <option value="efectivo">💵 Efectivo</option>
+                <option value="transferencia">📲 Transferencia</option>
+                <option value="tarjeta">💳 Tarjeta</option>
+            </select>
+        </div>
+
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="cerrarModal('modal-ingreso')">Cancelar</button>
+            <button class="btn btn-primary" onclick="guardarIngreso()">Guardar ingreso</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL EGRESO -->
+<div class="modal-overlay" id="modal-egreso">
+    <div class="modal">
+        <div class="modal-title">− Registrar egreso</div>
+
+        <div class="form-group">
+            <label>Concepto / Descripción</label>
+            <input type="text" class="form-control" id="egreso-concepto" placeholder="Ej: Compra insumos, Servicios...">
+        </div>
+        <div class="form-group">
+            <label>Monto total</label>
+            <input type="number" class="form-control" id="egreso-monto" step="0.01" placeholder="0">
+        </div>
+        <div class="form-group">
+            <label>Método de pago</label>
+            <select class="form-control" id="metodo-pago-egreso">
+                <option value="efectivo">💵 Efectivo</option>
+                <option value="transferencia">📲 Transferencia</option>
+                <option value="tarjeta">💳 Tarjeta</option>
+            </select>
+        </div>
+
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="cerrarModal('modal-egreso')">Cancelar</button>
+            <button class="btn btn-danger" onclick="guardarEgreso()">Guardar egreso</button>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const FECHA = "{{ fecha }}";
+
+function cambiarTipoIngreso() {
+    const tipo = document.getElementById('tipo-ingreso').value;
+    document.getElementById('seccion-venta').style.display = tipo === 'venta' ? '' : 'none';
+    document.getElementById('seccion-otro').style.display = tipo !== 'venta' ? '' : 'none';
+}
+
+function cargarPrecio() {
+    const sel = document.getElementById('venta-producto');
+    const opt = sel.options[sel.selectedIndex];
+    if (opt.value) {
+        document.getElementById('venta-precio').value = opt.dataset.precio;
+        calcularTotal();
+    }
+}
+
+function calcularTotal() {
+    const cant = parseFloat(document.getElementById('venta-cantidad').value) || 0;
+    const precio = parseFloat(document.getElementById('venta-precio').value) || 0;
+    document.getElementById('venta-total').value = (cant * precio).toFixed(2);
+}
+
+async function guardarIngreso() {
+    const tipo = document.getElementById('tipo-ingreso').value;
+    const metodo = document.getElementById('metodo-pago-ingreso').value;
+    let payload = { tipo: 'ingreso', categoria: tipo, metodo_pago: metodo, fecha: FECHA };
+
+    if (tipo === 'venta') {
+        const sel = document.getElementById('venta-producto');
+        const pid = parseInt(sel.value);
+        if (!pid) return alert('Seleccioná un producto');
+        const cant = parseFloat(document.getElementById('venta-cantidad').value);
+        const precio = parseFloat(document.getElementById('venta-precio').value);
+        const total = parseFloat(document.getElementById('venta-total').value);
+        if (!cant || !total) return alert('Completá la cantidad y el precio');
+        const stock = parseFloat(sel.options[sel.selectedIndex].dataset.stock);
+        if (cant > stock) return alert(`Stock insuficiente. Stock actual: ${stock}`);
+        payload.producto_id = pid;
+        payload.concepto = 'Venta: ' + sel.options[sel.selectedIndex].text.split(' (')[0];
+        payload.cantidad = cant;
+        payload.precio_unitario = precio;
+        payload.total = total;
+    } else {
+        const concepto = document.getElementById('otro-concepto').value.trim();
+        const monto = parseFloat(document.getElementById('otro-monto').value);
+        if (!concepto) return alert('Escribí el concepto');
+        if (!monto) return alert('Ingresá el monto');
+        payload.concepto = concepto;
+        payload.total = monto;
+    }
+
+    const r = await fetch('/api/movimiento', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+    const d = await r.json();
+    if (d.ok) {
+        toast('✅ Ingreso guardado');
+        cerrarModal('modal-ingreso');
+        setTimeout(() => location.reload(), 700);
+    }
+}
+
+async function guardarEgreso() {
+    const concepto = document.getElementById('egreso-concepto').value.trim();
+    const monto = parseFloat(document.getElementById('egreso-monto').value);
+    const metodo = document.getElementById('metodo-pago-egreso').value;
+    if (!concepto) return alert('Escribí el concepto');
+    if (!monto) return alert('Ingresá el monto');
+
+    const r = await fetch('/api/movimiento', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ tipo:'egreso', concepto, total: monto, metodo_pago: metodo, fecha: FECHA })
+    });
+    const d = await r.json();
+    if (d.ok) {
+        toast('✅ Egreso guardado');
+        cerrarModal('modal-egreso');
+        setTimeout(() => location.reload(), 700);
+    }
+}
+
+async function eliminar(id) {
+    if (!confirm('¿Eliminar este movimiento?')) return;
+    const r = await fetch('/api/movimiento/'+id, { method:'DELETE' });
+    const d = await r.json();
+    if (d.ok) { toast('Movimiento eliminado'); setTimeout(() => location.reload(), 700); }
+}
+</script>
+{% endblock %}

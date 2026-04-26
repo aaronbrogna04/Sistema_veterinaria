@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Veterinaria{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@400;600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --verde: #2d6a4f;
+            --verde-claro: #40916c;
+            --verde-suave: #d8f3dc;
+            --verde-medio: #b7e4c7;
+            --crema: #faf8f4;
+            --gris-oscuro: #2c2c2c;
+            --gris-medio: #6b7280;
+            --gris-claro: #f3f4f6;
+            --blanco: #ffffff;
+            --rojo: #dc2626;
+            --rojo-suave: #fee2e2;
+            --amarillo: #d97706;
+            --amarillo-suave: #fef3c7;
+            --sombra: 0 2px 12px rgba(0,0,0,0.08);
+            --sombra-lg: 0 4px 24px rgba(0,0,0,0.12);
+            --radio: 14px;
+            --radio-sm: 8px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'DM Sans', sans-serif;
+            background: var(--crema);
+            color: var(--gris-oscuro);
+            min-height: 100vh;
+            display: flex;
+        }
+
+        /* SIDEBAR */
+        .sidebar {
+            width: 240px;
+            min-height: 100vh;
+            background: var(--verde);
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            top: 0; left: 0;
+            z-index: 100;
+        }
+
+        .sidebar-logo {
+            padding: 28px 24px 20px;
+            border-bottom: 1px solid rgba(255,255,255,0.15);
+        }
+
+        .sidebar-logo h1 {
+            font-family: 'Fraunces', serif;
+            font-size: 22px;
+            color: var(--blanco);
+            font-weight: 700;
+            line-height: 1.2;
+        }
+
+        .sidebar-logo span {
+            font-size: 12px;
+            color: var(--verde-medio);
+            font-weight: 500;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+        }
+
+        .sidebar-nav {
+            padding: 16px 12px;
+            flex: 1;
+        }
+
+        .nav-label {
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--verde-medio);
+            padding: 12px 12px 6px;
+        }
+
+        .nav-link {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 14px;
+            border-radius: var(--radio-sm);
+            color: rgba(255,255,255,0.75);
+            text-decoration: none;
+            font-size: 15px;
+            font-weight: 500;
+            margin-bottom: 2px;
+            transition: all 0.15s;
+        }
+
+        .nav-link:hover {
+            background: rgba(255,255,255,0.1);
+            color: var(--blanco);
+        }
+
+        .nav-link.active {
+            background: rgba(255,255,255,0.18);
+            color: var(--blanco);
+            font-weight: 600;
+        }
+
+        .nav-link .icon {
+            font-size: 18px;
+            width: 22px;
+            text-align: center;
+        }
+
+        /* CONTENIDO */
+        .main {
+            margin-left: 240px;
+            flex: 1;
+            padding: 32px;
+            max-width: calc(100vw - 240px);
+        }
+
+        .page-header {
+            margin-bottom: 28px;
+        }
+
+        .page-header h2 {
+            font-family: 'Fraunces', serif;
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--gris-oscuro);
+        }
+
+        .page-header p {
+            color: var(--gris-medio);
+            font-size: 15px;
+            margin-top: 4px;
+        }
+
+        /* CARDS */
+        .card {
+            background: var(--blanco);
+            border-radius: var(--radio);
+            box-shadow: var(--sombra);
+            padding: 24px;
+        }
+
+        .card-title {
+            font-family: 'Fraunces', serif;
+            font-size: 17px;
+            font-weight: 600;
+            color: var(--gris-oscuro);
+            margin-bottom: 18px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--gris-claro);
+        }
+
+        /* GRIDS */
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+
+        /* STAT CARDS */
+        .stat-card {
+            background: var(--blanco);
+            border-radius: var(--radio);
+            box-shadow: var(--sombra);
+            padding: 22px 24px;
+            border-left: 4px solid var(--verde-claro);
+        }
+
+        .stat-card.rojo { border-left-color: var(--rojo); }
+        .stat-card.amarillo { border-left-color: var(--amarillo); }
+
+        .stat-label {
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--gris-medio);
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-family: 'Fraunces', serif;
+            font-size: 28px;
+            font-weight: 700;
+            color: var(--gris-oscuro);
+        }
+
+        .stat-value.verde { color: var(--verde); }
+        .stat-value.rojo { color: var(--rojo); }
+
+        /* TABLAS */
+        .tabla {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        .tabla th {
+            text-align: left;
+            padding: 10px 14px;
+            background: var(--gris-claro);
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--gris-medio);
+        }
+
+        .tabla th:first-child { border-radius: 8px 0 0 8px; }
+        .tabla th:last-child { border-radius: 0 8px 8px 0; }
+
+        .tabla td {
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--gris-claro);
+            vertical-align: middle;
+        }
+
+        .tabla tr:last-child td { border-bottom: none; }
+        .tabla tr:hover td { background: #fafafa; }
+
+        /* BADGES */
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 100px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .badge-verde { background: var(--verde-suave); color: var(--verde); }
+        .badge-rojo { background: var(--rojo-suave); color: var(--rojo); }
+        .badge-amarillo { background: var(--amarillo-suave); color: var(--amarillo); }
+        .badge-gris { background: var(--gris-claro); color: var(--gris-medio); }
+
+        /* BOTONES */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 20px;
+            border-radius: var(--radio-sm);
+            font-family: 'DM Sans', sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            transition: all 0.15s;
+        }
+
+        .btn-primary {
+            background: var(--verde);
+            color: var(--blanco);
+        }
+
+        .btn-primary:hover { background: var(--verde-claro); }
+
+        .btn-outline {
+            background: transparent;
+            color: var(--verde);
+            border: 2px solid var(--verde);
+        }
+
+        .btn-outline:hover { background: var(--verde-suave); }
+
+        .btn-danger {
+            background: var(--rojo-suave);
+            color: var(--rojo);
+        }
+
+        .btn-danger:hover { background: #fecaca; }
+
+        .btn-sm { padding: 6px 12px; font-size: 13px; }
+
+        /* FORMULARIOS */
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--gris-oscuro);
+            margin-bottom: 6px;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 11px 14px;
+            border: 1.5px solid #e5e7eb;
+            border-radius: var(--radio-sm);
+            font-family: 'DM Sans', sans-serif;
+            font-size: 15px;
+            color: var(--gris-oscuro);
+            background: var(--blanco);
+            transition: border-color 0.15s;
+            outline: none;
+        }
+
+        .form-control:focus {
+            border-color: var(--verde-claro);
+            box-shadow: 0 0 0 3px rgba(64,145,108,0.12);
+        }
+
+        select.form-control { cursor: pointer; }
+
+        /* MODAL */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.45);
+            z-index: 999;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay.active { display: flex; }
+
+        .modal {
+            background: var(--blanco);
+            border-radius: var(--radio);
+            padding: 28px;
+            width: 90%;
+            max-width: 520px;
+            box-shadow: var(--sombra-lg);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal-title {
+            font-family: 'Fraunces', serif;
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 20px;
+            color: var(--gris-oscuro);
+        }
+
+        .modal-footer {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 20px;
+            padding-top: 16px;
+            border-top: 1px solid var(--gris-claro);
+        }
+
+        /* ALERTAS */
+        .alerta {
+            padding: 12px 16px;
+            border-radius: var(--radio-sm);
+            font-size: 14px;
+            margin-bottom: 16px;
+        }
+
+        .alerta-amarillo {
+            background: var(--amarillo-suave);
+            color: var(--amarillo);
+            border-left: 4px solid var(--amarillo);
+        }
+
+        .alerta-rojo {
+            background: var(--rojo-suave);
+            color: var(--rojo);
+            border-left: 4px solid var(--rojo);
+        }
+
+        .alerta-verde {
+            background: var(--verde-suave);
+            color: var(--verde);
+            border-left: 4px solid var(--verde);
+        }
+
+        /* TOAST */
+        #toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: var(--gris-oscuro);
+            color: white;
+            padding: 14px 20px;
+            border-radius: var(--radio-sm);
+            font-size: 14px;
+            font-weight: 500;
+            z-index: 9999;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.25s;
+            pointer-events: none;
+        }
+
+        #toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* UTILS */
+        .text-right { text-align: right; }
+        .text-center { text-align: center; }
+        .text-verde { color: var(--verde); }
+        .text-rojo { color: var(--rojo); }
+        .text-gris { color: var(--gris-medio); }
+        .fw-bold { font-weight: 700; }
+        .mt-4 { margin-top: 16px; }
+        .mt-6 { margin-top: 24px; }
+        .mb-4 { margin-bottom: 16px; }
+        .flex { display: flex; }
+        .flex-between { display: flex; justify-content: space-between; align-items: center; }
+        .gap-2 { gap: 8px; }
+        .gap-3 { gap: 12px; }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: var(--gris-medio);
+        }
+
+        .empty-state .icon { font-size: 40px; margin-bottom: 12px; }
+        .empty-state p { font-size: 15px; }
+    </style>
+    {% block extra_styles %}{% endblock %}
+</head>
+<body>
+
+<aside class="sidebar">
+    <div class="sidebar-logo">
+        <h1>🐾 Veterinaria</h1>
+        <span>Sistema de gestión</span>
+    </div>
+    <nav class="sidebar-nav">
+        <div class="nav-label">Principal</div>
+        <a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}">
+            <span class="icon">📊</span> Dashboard
+        </a>
+        <a href="/caja" class="nav-link {% if request.path == '/caja' %}active{% endif %}">
+            <span class="icon">💰</span> Caja
+        </a>
+        <a href="/arqueo" class="nav-link {% if request.path == '/arqueo' %}active{% endif %}">
+            <span class="icon">🧾</span> Arqueo de caja
+        </a>
+
+        <div class="nav-label">Inventario</div>
+        <a href="/stock" class="nav-link {% if request.path == '/stock' %}active{% endif %}">
+            <span class="icon">📦</span> Stock
+        </a>
+        <a href="/mercaderia" class="nav-link {% if request.path == '/mercaderia' %}active{% endif %}">
+            <span class="icon">🚚</span> Ingreso mercadería
+        </a>
+        <a href="/proveedores" class="nav-link {% if request.path == '/proveedores' %}active{% endif %}">
+            <span class="icon">🤝</span> Proveedores
+        </a>
+    </nav>
+</aside>
+
+<main class="main">
+    {% block content %}{% endblock %}
+</main>
+
+<div id="toast"></div>
+
+<script>
+function toast(msg, tipo='ok') {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.background = tipo === 'error' ? '#dc2626' : '#2c2c2c';
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function abrirModal(id) {
+    document.getElementById(id).classList.add('active');
+}
+
+function cerrarModal(id) {
+    document.getElementById(id).classList.remove('active');
+}
+
+function formatPesos(n) {
+    return '$' + Number(n).toLocaleString('es-AR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+}
+</script>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Veterinaria{% endblock %}
+
+{% block content %}
+<div class="page-header flex-between">
+    <div>
+        <h2>Buen día 👋</h2>
+        <p>Resumen del día — {{ today }}</p>
+    </div>
+</div>
+
+<!-- Stats del día -->
+<div class="grid-4 mb-4">
+    <div class="stat-card">
+        <div class="stat-label">Ingresos del día</div>
+        <div class="stat-value verde">{{ "${:,.0f}".format(ingresos).replace(",", ".") }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Ventas de productos</div>
+        <div class="stat-value">{{ "${:,.0f}".format(ventas).replace(",", ".") }}</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-label">Honorarios</div>
+        <div class="stat-value">{{ "${:,.0f}".format(honorarios).replace(",", ".") }}</div>
+    </div>
+    <div class="stat-card rojo">
+        <div class="stat-label">Egresos del día</div>
+        <div class="stat-value rojo">{{ "${:,.0f}".format(egresos).replace(",", ".") }}</div>
+    </div>
+</div>
+
+<div class="grid-2" style="gap:20px; align-items:start;">
+    <!-- Últimos movimientos -->
+    <div class="card">
+        <div class="flex-between">
+            <div class="card-title" style="margin-bottom:0; border:none; padding:0">Últimos movimientos</div>
+            <a href="/caja" class="btn btn-outline btn-sm">Ver caja</a>
+        </div>
+        <div style="margin-top:16px;">
+        {% if ultimos %}
+        <table class="tabla">
+            <thead>
+                <tr>
+                    <th>Concepto</th>
+                    <th>Tipo</th>
+                    <th class="text-right">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for m in ultimos %}
+                <tr>
+                    <td>{{ m.concepto }}</td>
+                    <td>
+                        {% if m.tipo == 'ingreso' %}
+                            <span class="badge badge-verde">Ingreso</span>
+                        {% else %}
+                            <span class="badge badge-rojo">Egreso</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-right fw-bold {% if m.tipo == 'egreso' %}text-rojo{% else %}text-verde{% endif %}">
+                        {{ "${:,.0f}".format(m.total).replace(",", ".") }}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+            <div class="empty-state">
+                <div class="icon">📋</div>
+                <p>Sin movimientos registrados hoy</p>
+            </div>
+        {% endif %}
+        </div>
+    </div>
+
+    <!-- Alertas de stock -->
+    <div class="card">
+        <div class="flex-between">
+            <div class="card-title" style="margin-bottom:0; border:none; padding:0">Stock bajo mínimo</div>
+            <a href="/stock" class="btn btn-outline btn-sm">Ver stock</a>
+        </div>
+        <div style="margin-top:16px;">
+        {% if productos_bajos %}
+            {% for p in productos_bajos %}
+            <div class="alerta alerta-amarillo" style="margin-bottom:8px;">
+                ⚠️ <strong>{{ p.nombre }}</strong> — Stock: {{ p.stock_actual }} {{ p.unidad }} (mínimo: {{ p.stock_minimo }})
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="empty-state">
+                <div class="icon">✅</div>
+                <p>Todo el stock está en orden</p>
+            </div>
+        {% endif %}
+        </div>
+
+        <!-- Accesos rápidos -->
+        <div style="margin-top:24px; padding-top:16px; border-top:1px solid var(--gris-claro)">
+            <div class="card-title" style="border:none; padding:0; margin-bottom:12px; font-size:14px;">Accesos rápidos</div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <a href="/caja" class="btn btn-primary btn-sm">💰 Registrar movimiento</a>
+                <a href="/arqueo" class="btn btn-outline btn-sm">🧾 Hacer arqueo</a>
+                <a href="/mercaderia" class="btn btn-outline btn-sm">🚚 Ingresar mercadería</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

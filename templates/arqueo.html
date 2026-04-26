@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}Arqueo de Caja — Veterinaria{% endblock %}
+
+{% block content %}
+<div class="page-header flex-between">
+    <div>
+        <h2>🧾 Arqueo de caja</h2>
+        <p>Cierre diario y balance</p>
+    </div>
+    <input type="date" class="form-control" style="width:auto"
+           value="{{ fecha }}"
+           onchange="window.location='/arqueo?fecha='+this.value">
+</div>
+
+<div class="grid-2" style="align-items:start; gap:20px;">
+
+    <!-- Resumen del día -->
+    <div class="card">
+        <div class="card-title">Resumen del día — {{ fecha }}</div>
+
+        <table class="tabla">
+            <tbody>
+                <tr>
+                    <td><strong>Ventas de productos</strong></td>
+                    <td class="text-right fw-bold text-verde">{{ "${:,.0f}".format(ventas).replace(",", ".") }}</td>
+                </tr>
+                <tr>
+                    <td><strong>Honorarios veterinario</strong></td>
+                    <td class="text-right fw-bold text-verde">{{ "${:,.0f}".format(honorarios).replace(",", ".") }}</td>
+                </tr>
+                {% if sueldo > 0 %}
+                <tr>
+                    <td><strong>Sueldo mensual</strong></td>
+                    <td class="text-right fw-bold text-verde">{{ "${:,.0f}".format(sueldo).replace(",", ".") }}</td>
+                </tr>
+                {% endif %}
+                <tr style="border-top: 2px solid var(--gris-claro);">
+                    <td><strong>Total ingresos</strong></td>
+                    <td class="text-right fw-bold text-verde" style="font-size:16px;">
+                        {{ "${:,.0f}".format(ventas+honorarios+sueldo).replace(",", ".") }}
+                    </td>
+                </tr>
+                <tr>
+                    <td><strong>Egresos</strong></td>
+                    <td class="text-right fw-bold text-rojo">− {{ "${:,.0f}".format(egresos).replace(",", ".") }}</td>
+                </tr>
+                <tr style="background:var(--verde-suave); font-size:17px;">
+                    <td style="padding:14px; border-radius:8px 0 0 8px;"><strong>SUBTOTAL</strong></td>
+                    <td class="text-right fw-bold text-verde" style="padding:14px; border-radius:0 8px 8px 0;">
+                        {{ "${:,.0f}".format(subtotal).replace(",", ".") }}
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- Desglose por método de pago -->
+        {% if por_metodo %}
+        <div style="margin-top:20px;">
+            <div class="card-title" style="font-size:14px; padding-bottom:10px;">Desglose por método de pago</div>
+            <table class="tabla">
+                <thead><tr><th>Método</th><th class="text-right">Monto</th></tr></thead>
+                <tbody>
+                {% for metodo, monto in por_metodo.items() %}
+                <tr>
+                    <td>
+                        {% if metodo == 'efectivo' %}💵 Efectivo
+                        {% elif metodo == 'transferencia' %}📲 Transferencia
+                        {% elif metodo == 'tarjeta' %}💳 Tarjeta
+                        {% else %}{{ metodo }}{% endif %}
+                    </td>
+                    <td class="text-right fw-bold">{{ "${:,.0f}".format(monto).replace(",", ".") }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Formulario de cierre -->
+    <div class="card">
+        <div class="card-title">Cierre de caja</div>
+
+        {% if arqueo %}
+        <div class="alerta alerta-verde" style="margin-bottom:16px;">
+            ✅ Este día ya tiene arqueo guardado. Podés editarlo.
+        </div>
+        {% endif %}
+
+        <div class="form-group">
+            <label>Subtotal calculado</label>
+            <input type="text" class="form-control" value="{{ '${:,.0f}'.format(subtotal).replace(',', '.') }}" readonly style="background:#f9fafb; font-weight:700; font-size:16px; color: var(--verde);">
+        </div>
+
+        <div class="form-group">
+            <label style="font-size:16px;">💵 Efectivo real en caja</label>
+            <input type="number" class="form-control" id="efectivo-real" step="0.01" placeholder="0"
+                   value="{{ arqueo.efectivo_real if arqueo else '' }}"
+                   style="font-size:18px; font-weight:700;"
+                   oninput="calcularDiferencia()">
+        </div>
+
+        <div id="resultado-diferencia" style="display:none; margin-bottom:16px;">
+            <div id="diff-card" class="alerta">
+                <strong id="diff-label"></strong><br>
+                <span id="diff-valor" style="font-size:20px; font-weight:700;"></span>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Observaciones (opcional)</label>
+            <textarea class="form-control" id="observaciones" rows="3"
+                      placeholder="Notas del día...">{{ arqueo.observaciones if arqueo else '' }}</textarea>
+        </div>
+
+        <button class="btn btn-primary" style="width:100%; padding:14px; font-size:16px;" onclick="guardarArqueo()">
+            🧾 Guardar arqueo del día
+        </button>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const SUBTOTAL = {{ subtotal }};
+const FECHA = "{{ fecha }}";
+
+function calcularDiferencia() {
+    const efectivo = parseFloat(document.getElementById('efectivo-real').value);
+    if (isNaN(efectivo)) {
+        document.getElementById('resultado-diferencia').style.display = 'none';
+        return;
+    }
+    const diff = efectivo - SUBTOTAL;
+    const card = document.getElementById('diff-card');
+    const label = document.getElementById('diff-label');
+    const valor = document.getElementById('diff-valor');
+    document.getElementById('resultado-diferencia').style.display = '';
+
+    if (Math.abs(diff) < 1) {
+        card.className = 'alerta alerta-verde';
+        label.textContent = '✅ Caja exacta';
+        valor.textContent = 'Sin diferencia';
+    } else if (diff > 0) {
+        card.className = 'alerta alerta-amarillo';
+        label.textContent = '⚠️ Sobrante en caja';
+        valor.textContent = '+ $' + diff.toLocaleString('es-AR', {minimumFractionDigits: 2});
+    } else {
+        card.className = 'alerta alerta-rojo';
+        label.textContent = '❌ Faltante en caja';
+        valor.textContent = '− $' + Math.abs(diff).toLocaleString('es-AR', {minimumFractionDigits: 2});
+    }
+}
+
+async function guardarArqueo() {
+    const efectivo = parseFloat(document.getElementById('efectivo-real').value);
+    if (isNaN(efectivo)) return alert('Ingresá el efectivo real en caja');
+    const obs = document.getElementById('observaciones').value;
+
+    const r = await fetch('/api/arqueo', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ fecha: FECHA, efectivo_real: efectivo, subtotal: SUBTOTAL, observaciones: obs })
+    });
+    const d = await r.json();
+    if (d.ok) {
+        toast('✅ Arqueo guardado correctamente');
+        setTimeout(() => location.reload(), 800);
+    }
+}
+
+// Calcular al cargar si ya hay valor
+window.onload = () => {
+    if (document.getElementById('efectivo-real').value) calcularDiferencia();
+}
+</script>
+{% endblock %}

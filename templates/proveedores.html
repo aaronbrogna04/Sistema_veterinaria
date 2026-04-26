@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}Proveedores — Veterinaria{% endblock %}
+
+{% block content %}
+<div class="page-header flex-between">
+    <div>
+        <h2>🤝 Proveedores</h2>
+        <p>Gestioná tus proveedores</p>
+    </div>
+    <button class="btn btn-primary" onclick="abrirModal('modal-proveedor')">+ Nuevo proveedor</button>
+</div>
+
+<div class="card">
+    {% if proveedores %}
+    <table class="tabla">
+        <thead>
+            <tr>
+                <th>Nombre</th>
+                <th>Rubro</th>
+                <th>Teléfono</th>
+                <th>Email</th>
+                <th>Notas</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for p in proveedores %}
+            <tr>
+                <td><strong>{{ p.nombre }}</strong></td>
+                <td>{{ p.rubro or '—' }}</td>
+                <td>{{ p.telefono or '—' }}</td>
+                <td>{{ p.email or '—' }}</td>
+                <td class="text-gris">{{ p.notas or '—' }}</td>
+                <td>
+                    <button class="btn btn-outline btn-sm"
+                        onclick="editarProveedor({{ p.id }}, '{{ p.nombre|replace("'", "\\'") }}', '{{ p.rubro or "" }}', '{{ p.telefono or "" }}', '{{ p.email or "" }}', '{{ p.notas|replace("'", "\\'") if p.notas else "" }}')">
+                        ✏️ Editar
+                    </button>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+        <div class="empty-state">
+            <div class="icon">🤝</div>
+            <p>No hay proveedores cargados. ¡Agregá el primero!</p>
+        </div>
+    {% endif %}
+</div>
+
+<!-- MODAL NUEVO -->
+<div class="modal-overlay" id="modal-proveedor">
+    <div class="modal">
+        <div class="modal-title">+ Nuevo proveedor</div>
+        <div class="form-group">
+            <label>Nombre *</label>
+            <input type="text" class="form-control" id="prov-nombre" placeholder="Ej: Distribuidora San Juan">
+        </div>
+        <div class="form-group">
+            <label>Rubro</label>
+            <input type="text" class="form-control" id="prov-rubro" placeholder="Ej: Alimentos, Medicamentos...">
+        </div>
+        <div class="grid-2">
+            <div class="form-group">
+                <label>Teléfono</label>
+                <input type="text" class="form-control" id="prov-tel" placeholder="Ej: 3447-123456">
+            </div>
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" class="form-control" id="prov-email" placeholder="Ej: contacto@proveedor.com">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Notas</label>
+            <textarea class="form-control" id="prov-notas" rows="2" placeholder="Información adicional..."></textarea>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="cerrarModal('modal-proveedor')">Cancelar</button>
+            <button class="btn btn-primary" onclick="guardarProveedor()">Guardar</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL EDITAR -->
+<div class="modal-overlay" id="modal-editar">
+    <div class="modal">
+        <div class="modal-title">✏️ Editar proveedor</div>
+        <input type="hidden" id="edit-id">
+        <div class="form-group">
+            <label>Nombre *</label>
+            <input type="text" class="form-control" id="edit-nombre">
+        </div>
+        <div class="form-group">
+            <label>Rubro</label>
+            <input type="text" class="form-control" id="edit-rubro">
+        </div>
+        <div class="grid-2">
+            <div class="form-group">
+                <label>Teléfono</label>
+                <input type="text" class="form-control" id="edit-tel">
+            </div>
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" class="form-control" id="edit-email">
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Notas</label>
+            <textarea class="form-control" id="edit-notas" rows="2"></textarea>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="cerrarModal('modal-editar')">Cancelar</button>
+            <button class="btn btn-primary" onclick="actualizarProveedor()">Guardar cambios</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function guardarProveedor() {
+    const nombre = document.getElementById('prov-nombre').value.trim();
+    if (!nombre) return alert('El nombre es obligatorio');
+    const r = await fetch('/api/proveedor', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            nombre,
+            rubro: document.getElementById('prov-rubro').value,
+            telefono: document.getElementById('prov-tel').value,
+            email: document.getElementById('prov-email').value,
+            notas: document.getElementById('prov-notas').value,
+        })
+    });
+    const d = await r.json();
+    if (d.ok) { toast('✅ Proveedor guardado'); cerrarModal('modal-proveedor'); setTimeout(() => location.reload(), 700); }
+}
+
+function editarProveedor(id, nombre, rubro, tel, email, notas) {
+    document.getElementById('edit-id').value = id;
+    document.getElementById('edit-nombre').value = nombre;
+    document.getElementById('edit-rubro').value = rubro;
+    document.getElementById('edit-tel').value = tel;
+    document.getElementById('edit-email').value = email;
+    document.getElementById('edit-notas').value = notas;
+    abrirModal('modal-editar');
+}
+
+async function actualizarProveedor() {
+    const id = document.getElementById('edit-id').value;
+    const nombre = document.getElementById('edit-nombre').value.trim();
+    if (!nombre) return alert('El nombre es obligatorio');
+    const r = await fetch('/api/proveedor/'+id, {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            nombre,
+            rubro: document.getElementById('edit-rubro').value,
+            telefono: document.getElementById('edit-tel').value,
+            email: document.getElementById('edit-email').value,
+            notas: document.getElementById('edit-notas').value,
+        })
+    });
+    const d = await r.json();
+    if (d.ok) { toast('✅ Proveedor actualizado'); cerrarModal('modal-editar'); setTimeout(() => location.reload(), 700); }
+}
+</script>
+{% endblock %}

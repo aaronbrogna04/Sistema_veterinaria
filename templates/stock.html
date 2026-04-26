@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% block title %}Stock — Veterinaria{% endblock %}
+
+{% block content %}
+<div class="page-header flex-between">
+    <div>
+        <h2>📦 Stock</h2>
+        <p>Inventario de productos</p>
+    </div>
+    <button class="btn btn-primary" onclick="abrirModal('modal-producto')">+ Nuevo producto</button>
+</div>
+
+{% set bajos = productos | selectattr('stock_actual', 'le', productos[0].stock_minimo if productos else 0) | list %}
+
+<!-- Por categoría -->
+{% set cats = {} %}
+{% for p in productos %}
+    {% set _ = cats.update({p.cat_nombre: true}) %}
+{% endfor %}
+
+{% for cat_nombre in cats.keys() %}
+<div class="card" style="margin-bottom:20px;">
+    <div class="card-title">{{ cat_nombre or 'Sin categoría' }}</div>
+    <table class="tabla">
+        <thead>
+            <tr>
+                <th>Producto</th>
+                <th>Unidad</th>
+                <th class="text-right">Precio venta</th>
+                <th class="text-right">Stock actual</th>
+                <th class="text-right">Stock mínimo</th>
+                <th>Estado</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for p in productos if p.cat_nombre == cat_nombre %}
+            <tr>
+                <td><strong>{{ p.nombre }}</strong></td>
+                <td>{{ p.unidad }}</td>
+                <td class="text-right">{{ "${:,.0f}".format(p.precio_venta).replace(",", ".") }}</td>
+                <td class="text-right fw-bold {% if p.stock_actual <= p.stock_minimo %}text-rojo{% else %}text-verde{% endif %}">
+                    {{ p.stock_actual }}
+                </td>
+                <td class="text-right text-gris">{{ p.stock_minimo }}</td>
+                <td>
+                    {% if p.stock_actual <= 0 %}
+                        <span class="badge badge-rojo">Sin stock</span>
+                    {% elif p.stock_actual <= p.stock_minimo %}
+                        <span class="badge badge-amarillo">Stock bajo</span>
+                    {% else %}
+                        <span class="badge badge-verde">OK</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <button class="btn btn-outline btn-sm"
+                        onclick="editarProducto({{ p.id }}, '{{ p.nombre|replace("'", "\\'") }}', {{ p.categoria_id }}, {{ p.precio_venta }}, {{ p.stock_minimo }}, '{{ p.unidad }}')">
+                        ✏️
+                    </button>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endfor %}
+
+{% if not productos %}
+<div class="card">
+    <div class="empty-state">
+        <div class="icon">📦</div>
+        <p>No hay productos cargados aún. ¡Agregá el primero!</p>
+    </div>
+</div>
+{% endif %}
+
+<!-- MODAL NUEVO PRODUCTO -->
+<div class="modal-overlay" id="modal-producto">
+    <div class="modal">
+        <div class="modal-title">+ Nuevo producto</div>
+        <div class="form-group">
+            <label>Nombre del producto</label>
+            <input type="text" class="form-control" id="prod-nombre" placeholder="Ej: Purina Cat Chow 15kg">
+        </div>
+        <div class="form-group">
+            <label>Categoría</label>
+            <select class="form-control" id="prod-cat">
+                {% for cat in categorias %}
+                <option value="{{ cat.id }}">{{ cat.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="grid-2">
+            <div class="form-group">
+                <label>Precio de venta</label>
+                <input type="number" class="form-control" id="prod-precio" step="0.01" placeholder="0">
+            </div>
+            <div class="form-group">
+                <label>Unidad</label>
+                <select class="form-control" id="prod-unidad">
+                    <option value="unidad">Unidad</option>
+                    <option value="kg">Kilogramos (kg)</option>
+                    <option value="litro">Litros</option>
+                    <option value="blister">Blíster</option>
+                </select>
+            </div>
+        </div>
+        <div class="grid-2">
+            <div class="form-group">
+                <label>Stock inicial</label>
+                <input type="number" class="form-control" id="prod-stock" step="0.01" value="0">
+            </div>
+            <div class="form-group">
+                <label>Stock mínimo (alerta)</label>
+                <input type="number" class="form-control" id="prod-minimo" step="0.01" value="5">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="cerrarModal('modal-producto')">Cancelar</button>
+            <button class="btn btn-primary" onclick="guardarProducto()">Guardar producto</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL EDITAR PRODUCTO -->
+<div class="modal-overlay" id="modal-editar">
+    <div class="modal">
+        <div class="modal-title">✏️ Editar producto</div>
+        <input type="hidden" id="edit-id">
+        <div class="form-group">
+            <label>Nombre</label>
+            <input type="text" class="form-control" id="edit-nombre">
+        </div>
+        <div class="form-group">
+            <label>Categoría</label>
+            <select class="form-control" id="edit-cat">
+                {% for cat in categorias %}
+                <option value="{{ cat.id }}">{{ cat.nombre }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="grid-2">
+            <div class="form-group">
+                <label>Precio de venta</label>
+                <input type="number" class="form-control" id="edit-precio" step="0.01">
+            </div>
+            <div class="form-group">
+                <label>Unidad</label>
+                <select class="form-control" id="edit-unidad">
+                    <option value="unidad">Unidad</option>
+                    <option value="kg">Kilogramos (kg)</option>
+                    <option value="litro">Litros</option>
+                    <option value="blister">Blíster</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Stock mínimo (alerta)</label>
+            <input type="number" class="form-control" id="edit-minimo" step="0.01">
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="cerrarModal('modal-editar')">Cancelar</button>
+            <button class="btn btn-primary" onclick="actualizarProducto()">Guardar cambios</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function guardarProducto() {
+    const nombre = document.getElementById('prod-nombre').value.trim();
+    const cat = document.getElementById('prod-cat').value;
+    const precio = parseFloat(document.getElementById('prod-precio').value) || 0;
+    const stock = parseFloat(document.getElementById('prod-stock').value) || 0;
+    const minimo = parseFloat(document.getElementById('prod-minimo').value) || 5;
+    const unidad = document.getElementById('prod-unidad').value;
+    if (!nombre) return alert('Ingresá el nombre del producto');
+
+    const r = await fetch('/api/producto', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ nombre, categoria_id: cat, precio_venta: precio, stock_actual: stock, stock_minimo: minimo, unidad })
+    });
+    const d = await r.json();
+    if (d.ok) { toast('✅ Producto guardado'); cerrarModal('modal-producto'); setTimeout(() => location.reload(), 700); }
+}
+
+function editarProducto(id, nombre, catId, precio, minimo, unidad) {
+    document.getElementById('edit-id').value = id;
+    document.getElementById('edit-nombre').value = nombre;
+    document.getElementById('edit-cat').value = catId;
+    document.getElementById('edit-precio').value = precio;
+    document.getElementById('edit-minimo').value = minimo;
+    document.getElementById('edit-unidad').value = unidad;
+    abrirModal('modal-editar');
+}
+
+async function actualizarProducto() {
+    const id = document.getElementById('edit-id').value;
+    const nombre = document.getElementById('edit-nombre').value.trim();
+    const cat = document.getElementById('edit-cat').value;
+    const precio = parseFloat(document.getElementById('edit-precio').value) || 0;
+    const minimo = parseFloat(document.getElementById('edit-minimo').value) || 5;
+    const unidad = document.getElementById('edit-unidad').value;
+    if (!nombre) return alert('Ingresá el nombre');
+
+    const r = await fetch('/api/producto/'+id, {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ nombre, categoria_id: cat, precio_venta: precio, stock_minimo: minimo, unidad })
+    });
+    const d = await r.json();
+    if (d.ok) { toast('✅ Producto actualizado'); cerrarModal('modal-editar'); setTimeout(() => location.reload(), 700); }
+}
+</script>
+{% endblock %}

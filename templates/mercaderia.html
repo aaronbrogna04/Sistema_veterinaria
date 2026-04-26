@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Ingreso de Mercadería — Veterinaria{% endblock %}
+
+{% block content %}
+<div class="page-header flex-between">
+    <div>
+        <h2>🚚 Ingreso de mercadería</h2>
+        <p>Registrá compras y actualizá el stock</p>
+    </div>
+    <button class="btn btn-primary" onclick="abrirModal('modal-ingreso')">+ Nueva compra</button>
+</div>
+
+<!-- Historial -->
+<div class="card">
+    <div class="card-title">Últimas compras</div>
+    {% if ingresos %}
+    <table class="tabla">
+        <thead>
+            <tr>
+                <th>Fecha</th>
+                <th>Proveedor</th>
+                <th>Observaciones</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for i in ingresos %}
+            <tr>
+                <td>{{ i.fecha }}</td>
+                <td><strong>{{ i.proveedor_nombre or '—' }}</strong></td>
+                <td class="text-gris">{{ i.observaciones or '—' }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+        <div class="empty-state">
+            <div class="icon">🚚</div>
+            <p>No hay compras registradas aún</p>
+        </div>
+    {% endif %}
+</div>
+
+<!-- MODAL NUEVA COMPRA -->
+<div class="modal-overlay" id="modal-ingreso">
+    <div class="modal" style="max-width:620px;">
+        <div class="modal-title">🚚 Registrar compra de mercadería</div>
+
+        <div class="grid-2">
+            <div class="form-group">
+                <label>Fecha</label>
+                <input type="date" class="form-control" id="compra-fecha" value="{{ '' }}">
+            </div>
+            <div class="form-group">
+                <label>Proveedor</label>
+                <select class="form-control" id="compra-proveedor">
+                    <option value="">— Seleccionar —</option>
+                    {% for p in proveedores %}
+                    <option value="{{ p.id }}">{{ p.nombre }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Observaciones (opcional)</label>
+            <input type="text" class="form-control" id="compra-obs" placeholder="Ej: Factura N°123">
+        </div>
+
+        <div style="border-top:1px solid var(--gris-claro); margin:16px 0; padding-top:16px;">
+            <div class="flex-between" style="margin-bottom:12px;">
+                <strong>Productos recibidos</strong>
+                <button class="btn btn-outline btn-sm" onclick="agregarFila()">+ Agregar producto</button>
+            </div>
+            <table class="tabla" id="tabla-items">
+                <thead>
+                    <tr>
+                        <th>Producto</th>
+                        <th>Cantidad</th>
+                        <th>Precio costo</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="items-body">
+                    <!-- filas dinámicas -->
+                </tbody>
+            </table>
+        </div>
+
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="cerrarModal('modal-ingreso')">Cancelar</button>
+            <button class="btn btn-primary" onclick="guardarCompra()">Guardar compra</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const PRODUCTOS = [
+    {% for p in productos %}
+    { id: {{ p.id }}, nombre: "{{ p.nombre|replace('"', '\\"') }}", unidad: "{{ p.unidad }}" },
+    {% endfor %}
+];
+
+// Setear fecha de hoy al abrir
+document.addEventListener('DOMContentLoaded', () => {
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('compra-fecha').value = today;
+    agregarFila();
+});
+
+function agregarFila() {
+    const tbody = document.getElementById('items-body');
+    const tr = document.createElement('tr');
+    const opts = PRODUCTOS.map(p => `<option value="${p.id}" data-unidad="${p.unidad}">${p.nombre}</option>`).join('');
+    tr.innerHTML = `
+        <td>
+            <select class="form-control" style="min-width:180px;" onchange="actualizarUnidad(this)">
+                <option value="">— Producto —</option>
+                ${opts}
+            </select>
+            <small class="text-gris unidad-label"></small>
+        </td>
+        <td><input type="number" class="form-control" placeholder="0" step="0.01" min="0.01" style="min-width:90px;"></td>
+        <td><input type="number" class="form-control" placeholder="0" step="0.01" style="min-width:100px;"></td>
+        <td><button class="btn btn-danger btn-sm" onclick="this.closest('tr').remove()">✕</button></td>
+    `;
+    tbody.appendChild(tr);
+}
+
+function actualizarUnidad(sel) {
+    const opt = sel.options[sel.selectedIndex];
+    const label = sel.closest('td').querySelector('.unidad-label');
+    if (opt.value) label.textContent = 'Unidad: ' + opt.dataset.unidad;
+    else label.textContent = '';
+}
+
+async function guardarCompra() {
+    const fecha = document.getElementById('compra-fecha').value;
+    const proveedor = document.getElementById('compra-proveedor').value;
+    const obs = document.getElementById('compra-obs').value;
+
+    if (!proveedor) return alert('Seleccioná un proveedor');
+    if (!fecha) return alert('Ingresá la fecha');
+
+    const filas = document.querySelectorAll('#items-body tr');
+    const items = [];
+    for (const fila of filas) {
+        const selProd = fila.querySelector('select');
+        const inputs = fila.querySelectorAll('input');
+        const pid = parseInt(selProd.value);
+        const cant = parseFloat(inputs[0].value);
+        const costo = parseFloat(inputs[1].value) || 0;
+        if (!pid || !cant) continue;
+        items.push({ producto_id: pid, cantidad: cant, precio_costo: costo });
+    }
+
+    if (items.length === 0) return alert('Agregá al menos un producto con cantidad');
+
+    const r = await fetch('/api/ingreso_mercaderia', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ fecha, proveedor_id: proveedor, observaciones: obs, items })
+    });
+    const d = await r.json();
+    if (d.ok) {
+        toast('✅ Compra registrada y stock actualizado');
+        cerrarModal('modal-ingreso');
+        setTimeout(() => location.reload(), 800);
+    }
+}
+</script>
+{% endblock %}

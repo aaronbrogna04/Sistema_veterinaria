@@ -1,0 +1,5 @@
+#!/bin/bash
+echo "🐾 Iniciando sistema veterinaria..."
+cd "$(dirname "$0")"
+source venv/bin/activate 2>/dev/null || true
+python3 app.py
